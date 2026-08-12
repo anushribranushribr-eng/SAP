@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepInfant V2 - Smart Infant Cry Analyzer & Classifier</title>
+    <meta name="description" content="DeepInfant V2 is a 2-Stage Neural System for real-time infant cry detection and need classification. Rejects adult speech, music, and background noise.">
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- KaTeX for LaTeX Math -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="dark-theme">
+    <!-- Top Navigation Bar -->
+    <header class="app-header">
+        <div class="logo-container">
+            <div class="logo-icon">
+                <i class="fa-solid fa-wave-square"></i>
+                <div class="pulse-ring"></div>
+            </div>
+            <div class="logo-text">
+                <h1>DeepInfant<sup>®</sup> <span class="badge-version">V2 2-STAGE</span></h1>
+                <p class="tagline">Smart Infant Cry Analyzer & Need Classifier</p>
+            </div>
+        </div>
+
+        <div class="header-controls">
+            <!-- Model Engine Selection -->
+            <div class="model-selector-wrapper">
+                <label for="model-select"><i class="fa-solid fa-brain"></i> Neural Engine:</label>
+                <select id="model-select" class="custom-select">
+                    <option value="v2" selected>DeepInfant V2 (CNN-LSTM | 89% Acc)</option>
+                    <option value="afp">DeepInfant AFP (Fast Inference | 78% Acc)</option>
+                    <option value="vggish">DeepInfant VGGish (975ms Window | 75% Acc)</option>
+                </select>
+            </div>
+
+            <!-- Audio Input Source Indicator -->
+            <div class="status-indicator" id="system-status">
+                <span class="status-dot online"></span>
+                <span class="status-label">System Ready</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="app-nav">
+        <div class="nav-container">
+            <button class="nav-tab active" data-tab="analyzer-tab">
+                <i class="fa-solid fa-microphone-lines"></i>
+                <span>Live Cry Analyzer</span>
+            </button>
+            <button class="nav-tab" data-tab="simulator-tab">
+                <i class="fa-solid fa-sliders"></i>
+                <span>Cry Synthesizer & Test Suite</span>
+            </button>
+            <button class="nav-tab" data-tab="decoder-tab">
+                <i class="fa-solid fa-barcode"></i>
+                <span>Filename Tag Decoder</span>
+            </button>
+            <button class="nav-tab" data-tab="caregiver-tab">
+                <i class="fa-solid fa-heart-pulse"></i>
+                <span>Caregiver Hub & Logs</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="app-main">
+        <!-- TAB 1: LIVE CRY ANALYZER -->
+        <section id="analyzer-tab" class="tab-content active">
+            <div class="analyzer-grid">
+                <!-- Left Panel: Input Controls & Spectrogram Canvas -->
+                <div class="card visualizer-card">
+                    <div class="card-header">
+                        <div class="header-title">
+                            <i class="fa-solid fa-waveform"></i>
+                            <h2>Stage 1 Audio Pre-processing & Spectrogram Extractor</h2>
+                        </div>
+                        <div class="canvas-legend">
+                            <span class="legend-item"><span class="color-box dark-mel"></span> Log-Mel Spectrogram</span>
+                            <span class="legend-item"><span class="color-box pitch-line"></span> F0 Pitch Contour</span>
+                        </div>
+                    </div>
+
+                    <!-- Main Dual Canvas Display -->
+                    <div class="visualizer-container">
+                        <canvas id="spectrogram-canvas" width="800" height="280"></canvas>
+                        <canvas id="waveform-canvas" width="800" height="90"></canvas>
+
+                        <div class="visualizer-overlay" id="visualizer-placeholder">
+                            <i class="fa-solid fa-baby"></i>
+                            <p>Click <strong>Start Mic Recording</strong> or test audio to run 2-Stage Infant Cry Detection</p>
+                        </div>
+                    </div>
+
+                    <!-- Audio Controls Toolbar -->
+                    <div class="audio-toolbar">
+                        <button id="btn-mic-toggle" class="btn btn-primary">
+                            <i class="fa-solid fa-microphone"></i>
+                            <span id="mic-btn-text">Start Mic Recording</span>
+                        </button>
+                        
+                        <label for="file-input" class="btn btn-secondary">
+                            <i class="fa-solid fa-upload"></i>
+                            <span>Upload Audio Clip (.wav, .caf, .3gp)</span>
+                        </label>
+                        <input type="file" id="file-input" accept="audio/*" hidden>
+
+                        <button id="btn-stop-audio" class="btn btn-danger" disabled>
+                            <i class="fa-solid fa-stop"></i>
+                            <span>Stop</span>
+                        </button>
+
+                        <div class="sensitivity-slider-group">
+                            <label for="gain-control"><i class="fa-solid fa-volume-high"></i> Input Gain:</label>
+                            <input type="range" id="gain-control" min="0.5" max="3.0" step="0.1" value="1.5">
+                        </div>
+                    </div>
+
+                    <!-- Acoustic HUD Telemetry Metrics -->
+                    <div class="telemetry-hud">
+                        <div class="hud-item">
+                            <span class="hud-label">Fundamental Pitch (F0)</span>
+                            <span class="hud-value" id="hud-pitch">-- Hz</span>
+                        </div>
+                        <div class="hud-item">
+                            <span class="hud-label">Spectral Energy</span>
+                            <span class="hud-value" id="hud-energy">-- dB</span>
+                        </div>
+                        <div class="hud-item">
+                            <span class="hud-label">Spectral Centroid</span>
+                            <span class="hud-value" id="hud-centroid">-- Hz</span>
+                        </div>
+                        <div class="hud-item">
+                            <span class="hud-label">Pause / Silence Ratio</span>
+                            <span class="hud-value" id="hud-pauses">-- %</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Panel: Two-Stage Pipeline Output -->
+                <div class="card prediction-card">
+                    <!-- STAGE 1 VALIDATION HUD BANNER -->
+                    <div class="stage-validation-banner" id="stage1-banner">
+                        <div class="stage-header">
+                            <span class="stage-badge"><i class="fa-solid fa-shield-halved"></i> STAGE 1: INFANT CRY DETECTOR</span>
+                            <span class="confidence-badge" id="inference-time">Latency: 12ms</span>
+                        </div>
+                        <div class="stage-status-row" id="stage1-status-box">
+                            <i class="fa-solid fa-spinner fa-spin" id="stage1-icon"></i>
+                            <span id="stage1-text">Awaiting audio input...</span>
+                        </div>
+                    </div>
+
+                    <!-- STAGE 2 NEED CLASSIFICATION HERO BANNER -->
+                    <div class="hero-prediction" id="top-prediction-banner">
+                        <div class="hero-icon" id="hero-pred-icon">
+                            <i class="fa-solid fa-circle-question"></i>
+                        </div>
+                        <div class="hero-info">
+                            <span class="hero-sub">STAGE 2: INFANT NEED CLASSIFICATION</span>
+                            <h3 class="hero-title" id="hero-pred-title">Awaiting Audio Input...</h3>
+                            <div class="hero-confidence">
+                                <div class="confidence-bar-bg">
+                                    <div class="confidence-bar-fill" id="hero-pred-bar" style="width: 0%;"></div>
+                                </div>
+                                <span class="confidence-percent" id="hero-pred-percent">0% Confidence</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Probabilities Distribution Breakdown (Stage 2) -->
+                    <div class="probability-bars-container" id="probability-bars-list">
+                        <!-- Rendered via JS for 8 classes -->
+                    </div>
+
+                    <!-- Immediate Caregiver Quick Tip -->
+                    <div class="quick-tip-box" id="quick-tip-container">
+                        <i class="fa-solid fa-lightbulb"></i>
+                        <p id="quick-tip-text">Start recording audio to run infant cry detection and need classification.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: CRY SYNTHESIZER & TEST SUITE -->
+        <section id="simulator-tab" class="tab-content">
+            <div class="simulator-grid">
+                <!-- Cry Acoustic Synthesizer -->
+                <div class="card synthesizer-card">
+                    <div class="card-header">
+                        <div class="header-title">
+                            <i class="fa-solid fa-compact-disc"></i>
+                            <h2>Web Audio Infant Cry Acoustic Synthesizer</h2>
+                        </div>
+                        <p class="card-subtitle">Procedurally generate synthetic cry acoustic signatures matching neural training parameters</p>
+                    </div>
+
+                    <div class="synth-presets">
+                        <span class="preset-title">Select Infant Cry Class to Synthesize:</span>
+                        <div class="preset-buttons" id="synth-presets-group">
+                            <button class="btn btn-preset active" data-class="hungry"><i class="fa-solid fa-utensils"></i> Hungry</button>
+                            <button class="btn btn-preset" data-class="belly_pain"><i class="fa-solid fa-bolt"></i> Belly Pain / Colic</button>
+                            <button class="btn btn-preset" data-class="burping"><i class="fa-solid fa-wind"></i> Burping Needed</button>
+                            <button class="btn btn-preset" data-class="tired"><i class="fa-solid fa-bed"></i> Tired / Sleepy</button>
+                            <button class="btn btn-preset" data-class="discomfort"><i class="fa-solid fa-toilet-paper"></i> Discomfort</button>
+                            <button class="btn btn-preset" data-class="scared"><i class="fa-solid fa-ghost"></i> Scared</button>
+                            <button class="btn btn-preset" data-class="cold_hot"><i class="fa-solid fa-temperature-half"></i> Cold / Hot</button>
+                            <button class="btn btn-preset" data-class="lonely"><i class="fa-solid fa-hand-holding-heart"></i> Lonely</button>
+                        </div>
+                    </div>
+
+                    <!-- Acoustic Knob Controls -->
+                    <div class="knobs-container">
+                        <div class="knob-group">
+                            <label for="synth-pitch">Base Pitch (F0): <span id="val-pitch">480 Hz</span></label>
+                            <input type="range" id="synth-pitch" min="300" max="900" step="10" value="480">
+                        </div>
+                        <div class="knob-group">
+                            <label for="synth-tempo">Cry Cadence (Tempo): <span id="val-tempo">1.2 s</span></label>
+                            <input type="range" id="synth-tempo" min="0.5" max="3.0" step="0.1" value="1.2">
+                        </div>
+                        <div class="knob-group">
+                            <label for="synth-intensity">Intensity Modulation: <span id="val-intensity">75%</span></label>
+                            <input type="range" id="synth-intensity" min="10" max="100" step="5" value="75">
+                        </div>
+                        <div class="knob-group">
+                            <label for="synth-harshness">Vocal Friction / Noise: <span id="val-harshness">20%</span></label>
+                            <input type="range" id="synth-harshness" min="0" max="80" step="5" value="20">
+                        </div>
+                    </div>
+
+                    <div class="synth-actions">
+                        <button id="btn-play-synth" class="btn btn-accent">
+                            <i class="fa-solid fa-play"></i> Synthesize & Run Classification
+                        </button>
+                        <button id="btn-stop-synth" class="btn btn-secondary">
+                            <i class="fa-solid fa-pause"></i> Stop Synthesizer
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Comprehensive Test Suite (Infant Cry vs Non-Cry Speech/Noise) -->
+                <div class="card samples-card">
+                    <div class="card-header">
+                        <div class="header-title">
+                            <i class="fa-solid fa-flask-vial"></i>
+                            <h2>Two-Stage Pipeline Test Suite</h2>
+                        </div>
+                        <p class="card-subtitle">Test infant cry detection vs non-infant audio rejection (Adult Speech, Child Speech, Music, Noise)</p>
+                    </div>
+
+                    <div class="samples-grid" id="sample-cards-list">
+                        <!-- Rendered via JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: FILENAME TAG DECODER -->
+        <section id="decoder-tab" class="tab-content">
+            <div class="decoder-container">
+                <div class="card decoder-card">
+                    <div class="card-header">
+                        <div class="header-title">
+                            <i class="fa-solid fa-barcode"></i>
+                            <h2>iOS & Android Dataset Filename Tag Parser</h2>
+                        </div>
+                        <p class="card-subtitle">Parse annotated baby cry filenames according to DeepInfant data collection conventions</p>
+                    </div>
+
+                    <div class="decoder-input-section">
+                        <label for="filename-input">Enter Audio Filename or Path:</label>
+                        <div class="input-with-button">
+                            <input type="text" id="filename-input" class="custom-input" placeholder="e.g. 0D1AD73E-4C5E-45F3-85C4-9A3CB71E8856-1430742197-1.0-m-04-hu.caf">
+                            <button id="btn-parse-filename" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Decode Tag</button>
+                        </div>
+
+                        <div class="quick-examples">
+                            <span>Test Sample Filenames:</span>
+                            <button class="btn-chip" data-sample="0D1AD73E-4C5E-45F3-85C4-9A3CB71E8856-1430742197-1.0-m-04-hu.caf">iOS Hungry (hu)</button>
+                            <button class="btn-chip" data-sample="0c8f14a9-6999-485b-97a2-913c1cbf099c-1431028888092-1.7-m-26-sc.3gp">Android Discomfort (sc)</button>
+                            <button class="btn-chip" data-sample="8F4B910A-1122-3344-5566-778899AABBCC-1430850000-1.2-f-48-bp.caf">iOS Belly Pain (bp)</button>
+                            <button class="btn-chip" data-sample="3e9d8c7b-6a5f-4e3d-2c1b-0a9b8c7d6e5f-1431050000000-1.5-f-72-bu.3gp">Android Burping (bu)</button>
+                        </div>
+                    </div>
+
+                    <!-- Parser Output Breakdown Cards -->
+                    <div id="decoder-result-panel" class="decoder-result-grid hidden">
+                        <div class="tag-card">
+                            <i class="fa-solid fa-mobile-screen"></i>
+                            <div class="tag-details">
+                                <span class="tag-label">Operating System Format</span>
+                                <span class="tag-value" id="res-os">--</span>
+                            </div>
+                        </div>
+
+                        <div class="tag-card">
+                            <i class="fa-solid fa-fingerprint"></i>
+                            <div class="tag-details">
+                                <span class="tag-label">App Instance UUID</span>
+                                <span class="tag-value" id="res-uuid">--</span>
+                            </div>
+                        </div>
+
+                        <div class="tag-card">
+                            <i class="fa-solid fa-clock"></i>
+                            <div class="tag-details">
+                                <span class="tag-label">Recorded Date & Timestamp</span>
+                                <span class="tag-value" id="res-time">--</span>
+                            </div>
+                        </div>
+
+                        <div class="tag-card">
+                            <i class="fa-solid fa-code-branch"></i>
+                            <div class="tag-details">
+                                <span class="tag-label">App Version</span>
+                                <span class="tag-value" id="res-version">--</span>
+                            </div>
+                        </div>
+
+                        <div class="tag-card">
+                            <i class="fa-solid fa-venus-mars"></i>
+                            <div class="tag-details">
+                                <span class="tag-label">Infant Gender</span>
+                                <span class="tag-value" id="res-gender">--</span>
+                            </div>
+                        </div>
+
+                        <div class="tag-card">
+                            <i class="fa-solid fa-cake-candles"></i>
+                            <div class="tag-details">
+                                <span class="tag-label">Age Category</span>
+                                <span class="tag-value" id="res-age">--</span>
+                            </div>
+                        </div>
+
+                        <div class="tag-card highlight-card">
+                            <i class="fa-solid fa-tag"></i>
+                            <div class="tag-details">
+                                <span class="tag-label">Tagged Cry Need (Ground Truth)</span>
+                                <span class="tag-value" id="res-reason">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- TAB 5: CAREGIVER HUB & LOGS -->
+        <section id="caregiver-tab" class="tab-content">
+            <div class="caregiver-grid">
+                <!-- Actionable Caregiver Guidance Card -->
+                <div class="card tips-card">
+                    <div class="card-header">
+                        <div class="header-title">
+                            <i class="fa-solid fa-hands-holding-child"></i>
+                            <h2>Pediatric Caregiver Recommendation Guide</h2>
+                        </div>
+                        <select id="tip-class-selector" class="custom-select">
+                            <option value="hungry">Hungry Cry</option>
+                            <option value="belly_pain">Belly Pain / Colic</option>
+                            <option value="burping">Burping Needed</option>
+                            <option value="tired">Tired / Sleepy</option>
+                            <option value="discomfort">Discomfort (Diaper/Position)</option>
+                            <option value="scared">Scared / Startled</option>
+                            <option value="cold_hot">Temperature Discomfort</option>
+                            <option value="lonely">Seeking Comfort / Lonely</option>
+                        </select>
+                    </div>
+
+                    <div class="tip-detail-body" id="tip-detail-container">
+                        <!-- Rendered via JS -->
+                    </div>
+                </div>
+
+                <!-- Soothing Sound Machine -->
+                <div class="card noise-card">
+                    <div class="card-header">
+                        <div class="header-title">
+                            <i class="fa-solid fa-cloud-moon"></i>
+                            <h2>Infant Soothing Sound Generator</h2>
+                        </div>
+                    </div>
+
+                    <div class="noise-buttons">
+                        <button class="btn btn-noise" data-noise="womb"><i class="fa-solid fa-heart"></i> Womb Heartbeat</button>
+                        <button class="btn btn-noise" data-noise="pink"><i class="fa-solid fa-wind"></i> Pink Noise</button>
+                        <button class="btn btn-noise" data-noise="rain"><i class="fa-solid fa-cloud-showers-heavy"></i> Gentle Rain</button>
+                        <button class="btn btn-noise" data-noise="shush"><i class="fa-solid fa-comments"></i> Rhythmic Shushing</button>
+                    </div>
+
+                    <div class="noise-status">
+                        <span id="noise-playing-text">Sound Machine Stopped</span>
+                        <button id="btn-stop-noise" class="btn btn-secondary btn-sm" disabled><i class="fa-solid fa-square"></i> Turn Off</button>
+                    </div>
+                </div>
+
+                <!-- Cry History & Frequency Analytics -->
+                <div class="card full-width-card analytics-card">
+                    <div class="card-header">
+                        <div class="header-title">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                            <h2>Cry Event History & Daily Trends</h2>
+                        </div>
+                        <button id="btn-clear-history" class="btn btn-secondary btn-sm"><i class="fa-solid fa-trash-can"></i> Clear History</button>
+                    </div>
+
+                    <div class="analytics-layout">
+                        <div class="table-responsive history-table-wrapper">
+                            <table class="custom-table" id="history-table">
+                                <thead>
+                                    <tr>
+                                        <th>Timestamp</th>
+                                        <th>Top Predicted Reason</th>
+                                        <th>Confidence</th>
+                                        <th>Pitch (Hz)</th>
+                                        <th>Model Engine</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <!-- Dynamic Rows -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="analytics-chart-wrapper">
+                            <canvas id="cry-chart" height="200"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+        <div class="footer-container">
+            <p>DeepInfant<sup>®</sup> V2 AI System • Skytells AI Research • Licensed under Apache 2.0</p>
+            <p class="footer-sub">For academic review & pediatric cry analysis research. Research paper: <a href="https://github.com/skytells-research/DeepInfant/blob/main/DeepInfant.pdf" target="_blank">DeepInfant.pdf</a></p>
+        </div>
+    </footer>
+
+    <!-- App Scripts -->
+    <script src="js/audioEngine.js"></script>
+    <script src="js/crySynthesizer.js"></script>
+    <script src="js/neuralModel.js"></script>
+    <script src="js/filenameDecoder.js"></script>
+    <script src="js/caregiverTips.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
